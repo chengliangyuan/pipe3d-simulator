@@ -17,6 +17,10 @@
 
 [![翻转模式演示](docs/flip-mode-poster.jpg)](https://github.com/chengliangyuan/pipe3d-simulator/releases/download/v1.3.11/flip-mode-demo.mp4)
 
+Windows 桌面版的界面（功能和手机版完全一致，屏幕大、看得更清楚）：
+
+![Windows 桌面版界面](docs/screenshot-windows.jpg)
+
 ## 下载与使用
 
 当前版本 **v1.3.11**，下面是直达下载链接，点击即下载：
