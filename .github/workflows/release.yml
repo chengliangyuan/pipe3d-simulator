@@ -47,13 +47,12 @@ jobs:
         run: ./gradlew assembleRelease
       - name: Sign APK
         env:
-          KEYSTORE_B64_A: ${{ secrets.ANDROID_KEYSTORE_B64_A }}
-          KEYSTORE_B64_B: ${{ secrets.ANDROID_KEYSTORE_B64_B }}
+          ENC_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_ENC_PASSWORD }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          printf '%s%s' "$KEYSTORE_B64_A" "$KEYSTORE_B64_B" | tr -d '[:space:]' | base64 -d > /tmp/release.keystore
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in signing/keystore.enc -out /tmp/release.keystore -pass "pass:$ENC_PASSWORD"
           echo "345df3e0d64241501fe10c03c0ea2d9af6428a60740b598cc7913cf4a18a8591  /tmp/release.keystore" | sha256sum -c -
           BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
           UNSIGNED=$(ls android/app/build/outputs/apk/release/*unsigned*.apk | head -1)
