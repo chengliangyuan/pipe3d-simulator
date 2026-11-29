@@ -53,7 +53,7 @@ jobs:
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          printf '%s%s' "$KEYSTORE_B64_A" "$KEYSTORE_B64_B" | base64 -d > /tmp/release.keystore
+          printf '%s%s' "$KEYSTORE_B64_A" "$KEYSTORE_B64_B" | tr -d '[:space:]' | base64 -d > /tmp/release.keystore
           echo "345df3e0d64241501fe10c03c0ea2d9af6428a60740b598cc7913cf4a18a8591  /tmp/release.keystore" | sha256sum -c -
           BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
           UNSIGNED=$(ls android/app/build/outputs/apk/release/*unsigned*.apk | head -1)
