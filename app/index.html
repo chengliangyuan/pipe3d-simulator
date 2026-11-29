@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>管道 3D 模拟器</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- 顶部栏 -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="btn-toggle-sidebar" class="icon-btn mobile-only" title="坐标面板" aria-label="切换坐标面板">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="18" x2="21" y2="18"></line>
+          </svg>
+        </button>
+
+      </div>
+
+      <div class="topbar-right">
+        <div class="project-switcher">
+          <button id="btn-new-project" class="btn btn-sm" title="新建项目">+ 新建</button>
+          <button id="btn-save-as-project" class="btn btn-sm btn-ghost desktop-sm" title="将当前管路另存为新项目">另存为</button>
+          <button id="btn-projects-modal" class="btn btn-sm btn-ghost" title="项目管理（另存/重命名/删除/示例）">管理</button>
+        </div>
+        <button id="btn-import-json" class="btn btn-sm btn-ghost desktop-sm" title="导入 JSON">导入</button>
+        <button id="btn-export-json" class="btn btn-sm btn-ghost desktop-sm" title="导出 JSON">导出</button>
+          <div class="settings-wrap">
+            <button id="btn-settings" class="btn btn-sm btn-ghost" type="button" aria-haspopup="true" aria-expanded="false">设置</button>
+            <div id="settings-panel" class="settings-panel hidden" role="group" aria-label="显示设置">
+            <div class="diameter-control">
+              <label for="pipe-diameter-slider">管径</label>
+              <input id="pipe-diameter-slider" type="range" min="10" max="100" step="1" value="10" />
+              <span id="pipe-diameter-value" class="diameter-val">10 mm</span>
+            </div>
+            <div class="diameter-control">
+              <label for="label-scale-slider">标注大小</label>
+              <input id="label-scale-slider" type="range" min="0.1" max="0.5" step="0.1" value="0.5" />
+              <span id="label-scale-value" class="diameter-val label-scale-val">1.0×</span>
+            </div>
+            <div class="diameter-control pipe-color-control" id="pipe-color-control" role="group" aria-label="管道颜色">
+              <label for="pipe-color-input">管道颜色</label>
+              <div class="pipe-color-swatches" id="pipe-color-swatches">
+                <button type="button" class="pipe-color-swatch active" data-pipe-color="#38bdf8" style="background:#38bdf8" title="天蓝 (#38bdf8)" aria-label="天蓝" aria-pressed="true"></button>
+                <button type="button" class="pipe-color-swatch" data-pipe-color="#fb923c" style="background:#fb923c" title="橙 (#fb923c)" aria-label="橙" aria-pressed="false"></button>
+                <button type="button" class="pipe-color-swatch" data-pipe-color="#4ade80" style="background:#4ade80" title="绿 (#4ade80)" aria-label="绿" aria-pressed="false"></button>
+                <button type="button" class="pipe-color-swatch" data-pipe-color="#c084fc" style="background:#c084fc" title="紫 (#c084fc)" aria-label="紫" aria-pressed="false"></button>
+                <button type="button" class="pipe-color-swatch" data-pipe-color="#f87171" style="background:#f87171" title="红 (#f87171)" aria-label="红" aria-pressed="false"></button>
+              </div>
+              <input id="pipe-color-input" class="pipe-color-input" type="color" value="#38bdf8" title="自定义管道颜色" aria-label="自定义管道颜色" />
+            </div>
+            </div>
+          </div>
+        <button id="btn-help" class="btn btn-sm btn-ghost" title="查看使用说明">使用说明</button>
+        <button id="btn-bending-mode" class="btn btn-sm btn-accent-outline" title="进入/退出弯制模式">
+          <span class="dot-indicator"></span>
+          <span id="bending-mode-label">弯制模式</span>
+        </button>
+        <button id="btn-flip-mode" class="btn btn-sm btn-ghost" title="进入/退出翻转模式">
+          <span class="dot-indicator"></span>
+          <span id="flip-mode-label">翻转模式</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 主体区域 -->
+    <main class="workspace">
+      <!-- 左侧：坐标输入与列表 -->
+      <aside id="sidebar" class="sidebar">
+        <div class="sidebar-mobile-handle" id="sidebar-mobile-handle">
+          <span class="handle-bar"></span>
+          <span class="handle-text">项目与坐标面板</span>
+          <button id="btn-close-sidebar" class="btn-link">收起</button>
+        </div>
+
+        <div class="sidebar-brand">管道 3D 模拟器</div>
+        <div class="sidebar-dev">开发者 袁成亮 · yuanchengliang2012@fxmail.com</div>
+
+          <div id="sidebar-save-bar" class="sidebar-save-bar">
+            <div class="project-bar-actions">
+              <button type="button" id="btn-save-project" class="btn btn-save" title="保存当前项目的坐标点与名称 (Ctrl+S)">
+                <span id="save-dirty-dot" class="save-dirty-dot" aria-hidden="true"></span>
+                <span class="btn-save-label">保存</span>
+              </button>
+              <button type="button" id="btn-sidebar-new-project" class="btn btn-project-action" title="新建一组空白坐标项目">新建</button>
+              <button type="button" id="btn-sidebar-import-json" class="btn btn-project-action" title="粘贴 JSON 导入为新项目">导入</button>
+            </div>
+            <span id="save-status-text" class="save-status-text" aria-live="polite">已保存 --:--:--</span>
+          </div>
+
+        <!-- 项目区（桌面端与手机端面板上直接可见：保存 / 新建 / 导入 / 已保存列表） -->
+        <section id="sidebar-project-section" class="sidebar-project-section" aria-label="项目管理区">
+
+          <div id="saved-projects-box" class="saved-projects-box">
+            <div class="saved-projects-header">
+              <div class="saved-projects-title">
+                <span>已保存</span>
+                <span id="saved-projects-count" class="saved-count-badge">0</span>
+              </div>
+              <button type="button" id="btn-toggle-saved-list" class="btn-link saved-toggle-btn" aria-expanded="true">收起</button>
+            </div>
+            <div id="saved-projects-list" class="saved-projects-list" role="list"></div>
+          </div>
+        </section>
+
+        <!-- 坐标输入卡片 -->
+        <section class="card input-card">
+          <div class="input-card-header">
+            <div class="target-indicator">
+              <span id="active-target-dot" class="color-dot"></span>
+              <span id="active-target-text" class="target-text">主管道</span>
+            </div>
+            <div class="input-card-header-right">
+              <span class="unit-badge">单位：mm</span>
+              <button id="btn-back-to-main" class="btn-link hidden">返回主管道</button>
+            </div>
+          </div>
+
+          <!-- 绝对 / 相对模式切换 -->
+          <div class="segmented-control" role="tablist" aria-label="坐标输入模式">
+            <button id="mode-abs" class="seg-btn active" role="tab" aria-selected="true" data-mode="abs">绝对坐标</button>
+            <button id="mode-rel" class="seg-btn" role="tab" aria-selected="false" data-mode="rel">相对坐标</button>
+          </div>
+          <div id="input-mode-hint" class="input-mode-hint"></div>
+
+          <!-- 基准点与实时预览 -->
+          <div id="input-preview" class="input-preview"></div>
+
+          <!-- X / Y / Z 输入表单 -->
+          <form id="point-form" class="coord-form" autocomplete="off">
+            <div class="coord-inputs">
+              <label class="coord-field coord-x">
+                <span class="coord-label" id="label-x">X</span>
+                <input id="input-x" type="number" step="any" placeholder="0" inputmode="decimal" />
+              </label>
+              <label class="coord-field coord-y">
+                <span class="coord-label" id="label-y">Y</span>
+                <input id="input-y" type="number" step="any" placeholder="0" inputmode="decimal" />
+              </label>
+              <label class="coord-field coord-z">
+                <span class="coord-label" id="label-z">Z</span>
+                <input id="input-z" type="number" step="any" placeholder="0" inputmode="decimal" />
+              </label>
+            </div>
+            <div class="coord-actions">
+              <button type="submit" id="btn-add-point" class="btn btn-primary btn-block">添加坐标点 (Enter)</button>
+              <button type="button" id="btn-clear-inputs" class="btn btn-ghost btn-sm" title="清空输入框">清零</button>
+            </div>
+          </form>
+
+          <!-- 相对模式快捷步进 -->
+          <div id="quick-step-bar" class="quick-step-bar hidden">
+            <div class="quick-step-top">
+              <span class="quick-step-label">快捷延伸步长 (mm)</span>
+              <input id="quick-step-val" type="number" step="any" min="1" value="500" class="step-input" aria-label="快捷步长" />
+            </div>
+            <div class="quick-step-btns">
+              <button type="button" class="qstep-btn qx" data-axis="x" data-sign="1">+X</button>
+              <button type="button" class="qstep-btn qx" data-axis="x" data-sign="-1">-X</button>
+              <button type="button" class="qstep-btn qy" data-axis="y" data-sign="1">+Y</button>
+              <button type="button" class="qstep-btn qy" data-axis="y" data-sign="-1">-Y</button>
+              <button type="button" class="qstep-btn qz" data-axis="z" data-sign="1">+Z</button>
+              <button type="button" class="qstep-btn qz" data-axis="z" data-sign="-1">-Z</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 汇总统计与撤销栏 -->
+        <div class="list-toolbar">
+          <div class="stats-inline" id="pipe-stats">
+            <span>点数 <b>0</b></span>
+            <span>管段 <b>0</b></span>
+            <span>总长 <b>0 mm</b></span>
+          </div>
+          <div class="history-btns">
+            <button id="btn-undo" class="icon-btn-sm" title="撤销 (Ctrl+Z)" disabled>↶</button>
+            <button id="btn-redo" class="icon-btn-sm" title="重做 (Ctrl+Y)" disabled>↷</button>
+            <button id="btn-clear-points" class="icon-btn-sm danger" title="清空所有坐标点">清空</button>
+          </div>
+        </div>
+
+        <!-- 坐标点与分支列表 -->
+        <section id="points-list-container" class="points-list-container"></section>
+      </aside>
+
+      <!-- 右侧：3D 查看器 -->
+      <section class="viewer-panel">
+        <div id="viewer-container" class="viewer-container"></div>
+
+        <!-- 左上悬浮：显示开关与管径 -->
+        <div class="viewer-toolbar-top">
+          <div class="toggle-group" role="group" aria-label="显示标注开关">
+            <button id="toggle-pipe-length" class="chip-btn active" data-toggle="showPipeLength">管道长度</button>
+            <button id="toggle-pipe-angle" class="chip-btn active" data-toggle="showPipeAngle">管道角度</button>
+            <button id="toggle-guides" class="chip-btn active" data-toggle="showGuides">辅助线</button>
+            <button id="toggle-guide-length" class="chip-btn active" data-toggle="showGuideLength">辅助线长</button>
+            <button id="toggle-guide-angle" class="chip-btn active" data-toggle="showGuideAngle">辅助线角</button>
+            <button id="toggle-point-index" class="chip-btn" data-toggle="showPointLabels">节点号</button>
+            <button id="toggle-axes" class="chip-btn active" data-toggle="showAxes">坐标轴</button>
+            <button id="btn-eraser" class="chip-btn" title="点开后，在 3D 里点某个标注可单独隐藏它">橡皮擦</button>
+          </div>
+
+        </div>
+
+        <!-- 右上悬浮：视角快捷按钮 -->
+        <div class="viewer-view-presets">
+          <button class="preset-btn" data-view="iso" title="等轴测 3D 视角">3D</button>
+          <button class="preset-btn" data-view="top" title="俯视图 (XY 水平面)">俯视</button>
+          <button class="preset-btn" data-view="front" title="前视图 (XZ)">前视</button>
+          <button class="preset-btn" data-view="right" title="右视图 (YZ)">右视</button>
+          <button id="btn-reset-view" class="preset-btn preset-reset" title="重置默认视角并适配模型">重置</button>
+        </div>
+
+        <!-- 空态提示（点数 < 2） -->
+        <div id="viewer-empty-hint" class="viewer-empty-hint hidden">
+          <div class="empty-hint-box">
+            <strong>至少需要 2 个坐标点才能生成管道</strong>
+            <p>请在左侧坐标面板输入坐标，或点击顶部「管理」载入示例项目。</p>
+          </div>
+        </div>
+
+        <!-- 弯制模式悬浮操作条 -->
+        <div id="bending-bar" class="bending-bar hidden">
+          <div class="bending-bar-header">
+            <span class="bending-badge">弯制模式</span>
+            <span id="bending-selection-info" class="bending-selection-info">请在 3D 视图中点击管道段进行选择（支持多选）</span>
+            <button type="button" id="btn-bending-collapse" class="btn btn-sm btn-ghost bending-collapse-btn" aria-expanded="true">折叠</button>
+          </div>
+          <div id="bending-dihedral-card" class="bending-dihedral-card hidden"></div>
+          <div class="bending-actions">
+            <button id="btn-bend-horizontal" class="btn btn-sm btn-primary" disabled title="选择 2 段管道后可用">水平放置 (选2段)</button>
+            <button id="btn-bend-planes" class="btn btn-sm btn-primary" disabled title="选择 3 段连续管道后可用">创建平面 (选3段)</button>
+            <button id="btn-bend-switch-plane" class="btn btn-sm btn-plane-switch hidden" disabled title="创建平面后，在平面1（前两段）与平面2（后两段）之间循环切换水平面">切换水平面</button>
+            <button id="btn-bend-toggle-planes" class="btn btn-sm btn-ghost hidden">隐藏平面</button>
+            <button id="btn-bend-reset-pose" class="btn btn-sm btn-ghost hidden">恢复姿态</button>
+            <button id="btn-bend-clear" class="btn btn-sm btn-ghost">清除选择</button>
+            <button id="btn-bend-exit" class="btn btn-sm btn-danger-ghost">退出弯制</button>
+          </div>
+        </div>
+
+        <!-- 翻转模式悬浮操作条 -->
+        <div id="flip-bar" class="bending-bar flip-bar hidden">
+          <div class="bending-bar-header">
+            <span class="bending-badge flip-badge">翻转模式</span>
+            <span id="flip-selection-info" class="bending-selection-info">请在 3D 视图中点击选择任意 2 段管道（选满后指定各段目标轴线对齐）</span>
+          </div>
+          <div id="flip-assign" class="flip-assign hidden" role="group" aria-label="指定各段目标轴线"></div>
+          <div class="bending-actions flip-actions">
+            <button type="button" id="btn-flip-apply" class="btn btn-sm btn-flip-primary" disabled title="选择 2 段管道并指定目标轴线后可用">执行翻转</button>
+            <button type="button" id="btn-flip-reset-pose" class="btn btn-sm btn-ghost hidden">恢复姿态</button>
+            <button type="button" id="btn-flip-clear" class="btn btn-sm btn-ghost">清除选择</button>
+            <button type="button" id="btn-flip-exit" class="btn btn-sm btn-danger-ghost">退出翻转</button>
+          </div>
+        </div>
+
+        <!-- 左下悬浮：图例与操作提示 -->
+        <div class="viewer-legend">
+          <div class="legend-items">
+            <span><i class="swatch swatch-x"></i>X分量</span>
+            <span><i class="swatch swatch-y"></i>Y分量</span>
+            <span><i class="swatch swatch-xy"></i>XY投影/闭合</span>
+            <span><i class="swatch swatch-z"></i>Z高程</span>
+          </div>
+          <div class="viewer-hint-text">左键旋转 · 滚轮缩放 · 右键平移</div>
+        </div>
+
+        <!-- 移动端快捷浮钮 -->
+        <button id="btn-mobile-fab" class="mobile-fab mobile-only" aria-label="打开项目与坐标面板">
+          ＋ 项目 / 坐标
+        </button>
+      </section>
+    </main>
+  </div>
+
+  <!-- 弹窗：项目管理 -->
+  <div id="modal-projects" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-projects-title">
+    <div class="modal-backdrop" data-close-modal="modal-projects"></div>
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h3 id="modal-projects-title">项目管理</h3>
+        <button class="modal-close" data-close-modal="modal-projects" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-actions-row">
+          <button id="btn-modal-new-project" class="btn btn-primary btn-sm">+ 新建项目</button>
+          <button id="btn-modal-save-as" class="btn btn-sm">另存为新项目</button>
+          <button id="btn-modal-import" class="btn btn-sm">粘贴导入 JSON</button>
+          <button id="btn-modal-export" class="btn btn-sm">导出当前项目</button>
+          <button id="btn-modal-restore-demo" class="btn btn-sm btn-ghost">载入内置示例</button>
+        </div>
+        <div id="project-manager-list" class="project-manager-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 弹窗：新建 / 重命名项目 -->
+  <div id="modal-project-name" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-project-name-title">
+    <div class="modal-backdrop" data-close-modal="modal-project-name"></div>
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3 id="modal-project-name-title">新建项目</h3>
+        <button class="modal-close" data-close-modal="modal-project-name" aria-label="关闭">✕</button>
+      </div>
+      <form id="form-project-name" class="modal-body">
+        <label class="field-label" for="project-name-input">项目名称</label>
+        <input id="project-name-input" type="text" class="text-input" maxlength="60" placeholder="例如：机房主干管路方案 A" required />
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost btn-sm" data-close-modal="modal-project-name">取消</button>
+          <button type="submit" class="btn btn-primary btn-sm">确定</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 弹窗：导出 JSON -->
+  <div id="modal-export" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-export-title">
+    <div class="modal-backdrop" data-close-modal="modal-export"></div>
+    <div class="modal-card modal-md">
+      <div class="modal-header">
+        <h3 id="modal-export-title">导出项目 JSON</h3>
+        <button class="modal-close" data-close-modal="modal-export" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">数据格式与原版规格完全兼容，可直接复制保存或下载为 <code>.json</code> 文件。</p>
+        <textarea id="export-json-textarea" class="code-textarea" readonly rows="12"></textarea>
+        <div class="modal-footer">
+          <button id="btn-copy-json" class="btn btn-primary btn-sm">复制 JSON</button>
+          <button id="btn-download-json" class="btn btn-sm">下载 .json 文件</button>
+          <button class="btn btn-ghost btn-sm" data-close-modal="modal-export">关闭</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 弹窗：导入 JSON -->
+  <div id="modal-import" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-import-title">
+    <div class="modal-backdrop" data-close-modal="modal-import"></div>
+    <div class="modal-card modal-md">
+      <div class="modal-header">
+        <h3 id="modal-import-title">导入项目 JSON</h3>
+        <button class="modal-close" data-close-modal="modal-import" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">粘贴项目 JSON 文本，或选择本地 <code>.json</code> 文件（兼容含 <code>branchId</code> / <code>parentIndex</code> 的分支点格式）。</p>
+        <div class="import-file-row">
+          <label class="btn btn-sm btn-ghost file-upload-btn">
+            选择 .json 文件
+            <input id="import-file-input" type="file" accept=".json,application/json" hidden />
+          </label>
+          <span id="import-file-name" class="muted-text"></span>
+        </div>
+        <textarea id="import-json-textarea" class="code-textarea" rows="10" placeholder='{"name":"示例项目","points":[{"x":0,"y":0,"z":0},{"x":3000,"y":0,"z":0}]}'></textarea>
+        <div id="import-error-msg" class="error-msg hidden"></div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost btn-sm" data-close-modal="modal-import">取消</button>
+          <button id="btn-confirm-import" class="btn btn-primary btn-sm">确认导入</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 弹窗：水平放置（选择对齐 Y 轴的管道段） -->
+  <div id="modal-horizontal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-horizontal-title">
+    <div class="modal-backdrop" data-close-modal="modal-horizontal"></div>
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3 id="modal-horizontal-title">水平放置 — 选择对齐 Y 轴的管段</h3>
+        <button class="modal-close" data-close-modal="modal-horizontal" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">系统将旋转整个管道模型，使所选 2 段管道平放至水平面（XY 平面），并将您选中的管段对齐至 Y 轴方向，便于观察弯制角度。</p>
+        <div id="horizontal-seg-choices" class="horizontal-choices"></div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost btn-sm" data-close-modal="modal-horizontal">取消</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 容器 -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script type="module" src="./js/app.js"></script>
+
+  <!-- 弹窗：使用说明 -->
+  <div id="modal-help" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-help-title">
+    <div class="modal-backdrop" data-close-modal="modal-help"></div>
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h3 id="modal-help-title">使用说明</h3>
+        <button class="modal-close" data-close-modal="modal-help" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body help-content">
+        <h4>一、这个应用是做什么的</h4>
+        <p>输入一串坐标点，自动生成 3D 管道模型，用来在施工/预制前先把管路走向摆出来看效果、核对尺寸和角度。所有长度单位都是 <b>毫米（mm）</b>。数据只保存在本机浏览器里，不上传服务器。</p>
+
+        <h4>二、快速开始（4 步）</h4>
+        <ol>
+          <li>点左侧面板（手机上点左上角三道杠打开）的「新建」，建一组空白项目。</li>
+          <li>在坐标输入区逐个录入坐标点（至少 2 个点连成一段管），3D 视图会实时生成管道。</li>
+          <li>拖动旋转、双指缩放查看走向，需要时开弯制模式量角度。</li>
+          <li>点「保存」。下次打开在「已保存」列表或顶部「管理」里打开继续编辑。</li>
+        </ol>
+
+        <h4>三、坐标录入：绝对坐标 vs 相对坐标</h4>
+        <p><b>绝对坐标——认同一个原点。</b>填的是每个点相对原点（0,0,0）的完整位置，<b>X、Y、Z 三个必须全部录进去</b>，少填一个会拦住报错。适合照着图纸上的坐标点逐个抄。</p>
+        <p><b>相对坐标——只认脚下这一步。</b>只录入「相对上一个点移动多少」（ΔX、ΔY、ΔZ），不动的方向填 0 或留空。系统自动拿当前这条管的最后一个点当基准往前走。适合现场量一段接一段的走法。输入框上方会实时预览「基准点 → 目标点」和这一段的长度，确认无误再点添加。</p>
+        <p>注意：相对只是录入方式，点存下来都是绝对坐标。事后编辑前面的点，后面的点不会跟着平移。</p>
+
+        <h4>四、分支（三通）</h4>
+        <ul>
+          <li>在点位列表里，某个主管道点后面点「+分支」，就从该点分出一条分支，并自动切到相对坐标模式（第一步以该主点为基准）。</li>
+          <li>分支用不同颜色显示；录完点「返回主管道」继续录主管道。</li>
+          <li>删除主管道上的点时，依附在它上面的分支会一并删除，请留意。</li>
+        </ul>
+
+        <h4>五、点位列表：编辑、删除、撤销</h4>
+        <ul>
+          <li>「编辑」：改这个点的绝对坐标（无论当前是哪种录入模式，编辑改的都是绝对值）。</li>
+          <li>「删」：删除该点，后面的点自动接上。</li>
+          <li>撤销 / 重做：点统计栏的 ↶ / ↷ 按钮，或用快捷键 Ctrl+Z / Ctrl+Y。删错点先撤销，别急着保存。</li>
+        </ul>
+
+        <h4>六、3D 查看操作</h4>
+        <ul>
+          <li>旋转：单指/鼠标拖动；缩放：双指捏合/滚轮；平移：双指拖动/右键拖动。</li>
+          <li>右上角视角按钮：3D（等轴测）、俯视、前视、右视；「重置」会回到默认视角并自动把全部管线缩放进屏幕。</li>
+          <li>打开项目或切换项目时也会自动适配，确保所有管线都在屏幕内。</li>
+        </ul>
+
+        <h4>七、显示开关与设置</h4>
+        <ul>
+          <li><b>管道长度</b>：每段管道中点上方的段长标注（单位 mm），可一键开关。</li>
+          <li><b>管道角度</b>：相邻两段管在弯头处的夹角标注。</li>
+          <li><b>辅助线</b>：斜管/爬坡段的分量虚线三角形——红=X 分量、绿=Y 分量、橙=水平投影/闭合边、蓝=Z（竖直）分量。沿坐标轴的直段会有一条平行偏移的虚线，上面标的就是该段的分量长度。</li>
+          <li><b>辅助线长 / 辅助线角</b>：辅助线的长度标注和夹角标注，可单独开关。</li>
+          <li><b>节点号</b>：给每个坐标点标序号；<b>坐标轴</b>：显示/隐藏 XYZ 三色坐标轴。</li>
+          <li><b>橡皮擦</b>：开启「橡皮擦」后，在 3D 视图里点击任意一个长度或角度标注即可单独隐藏它（适用于管道长度、管道角度、辅助线长、辅助线角以及弯制模式的二面角标注，节点号与坐标轴不擦除）；隐藏状态在弯制/翻转姿态变换下会保持，关闭「橡皮擦」或点击右上角「重置」都可将全部被擦除的标注恢复显示。</li>
+          <li><b>设置</b>（顶部按钮）：管径 10–100 mm（只影响显示粗细）；标注大小 0.1–0.5（标注是恒定屏幕尺寸，放大缩小模型时字号不变）；管道颜色（5 个预设色 + 自定义取色，只改主管道，分支颜色不变，选择会被记住）。</li>
+        </ul>
+
+        <h4>八、保存、草稿与导入导出</h4>
+        <ul>
+          <li>「保存」把当前项目正式存下（顶栏有未保存圆点和保存时间提示）；编辑过程中有草稿自动暂存，误关页面重开会恢复草稿并标记未保存，确认后点保存即可。</li>
+          <li>「已保存」列表里每个项目可单独打开、导出、删除；顶部「管理」功能相同且更全（改名、另存为、载入内置示例）。</li>
+          <li>导出 = 把项目存成 JSON 文本，可复制或下载成文件发给别人/备份；导入 = 粘贴 JSON 或选文件，导入后成为一个新项目。换手机前先导出一份 JSON 最保险。</li>
+        </ul>
+
+        <h4>九、弯制模式（量角度、看平面）</h4>
+        <ol>
+          <li>点顶部「弯制模式」进入，在 3D 里直接点管段选中（变绿，可多选；点不准时感应区已放大，多试管段中部）。</li>
+          <li><b>选 2 段 → 水平放置</b>：再选一段对齐 Y 轴，两段会被放平到水平面（相当于把管子放到工作台上）。<b>放置后辅助线和角度会按放平后的姿态重新计算</b>——预制时在工作台上量角度就用这个结果。</li>
+          <li><b>选 3 段连续管 → 创建平面</b>：生成红、蓝两个透明平面和两平面夹角（三段管有两个弯平面），同时标注二面角旋向（顺时针/逆时针，并附方向弧箭头）——视角约定为站在前一个弯头处、沿中段管望向后一个弯头，照着旋向弯管不会弯反（两平面共面时不显示旋向）。点「切换水平面」在「前两段水平 / 后两段水平」两种放法之间切换。</li>
+          <li>「恢复姿态」恢复原始坐标朝向；退出弯制模式也会自动恢复，并且所有角度回到原始坐标口径。</li>
+          <li>弯制菜单右上角可点「折叠」只留一行，给 3D 视图让地方，再点「展开」即可恢复。</li>
+        </ol>
+
+        <h4>十、翻转模式（指定轴线对齐）</h4>
+        <ol>
+          <li>点顶部「翻转模式」进入（与弯制模式互斥，进入时会自动退出弯制模式）。</li>
+          <li>在 3D 视图中点击选择<b>任意 2 段管道</b>（不必连续，选中高亮为橙色；最多选 2 段，选满后再点新段会自动替换最早选的那段）。</li>
+          <li>选满 2 段后，翻转栏会自动弹出<b>「轴线指定」</b>区：按点击顺序（①、②）显示两段管名及其当前主导轴向，每段提供 <b>X / Y / Z</b> 三个按钮任选目标轴线（默认选中该段当前的主导轴向）。</li>
+          <li>点「执行翻转」后，整根管道绕旋转中心（两段连续时绕<b>共享节点</b>，不连续时绕第 1 段起点）刚体旋转对齐：<b>第 1 段严丝合缝对齐到其指定轴线，第 2 段在绕第 1 段轴线旋转的自由度内对齐到其指定轴线</b>（90° 弯头时两段均可精确对齐，非 90° 时转到离指定轴最近的位置并报告差多少度）；轴向正负号自动取离当前方向最近的一侧，不做无谓的头尾对调。</li>
+          <li>翻转属于刚体变换，<b>管形、段长与弯头夹角全部保持不变，所有管段的辅助线分量、辅助线长与辅助线角会按新坐标重新计算</b>；支持多次叠加翻转，点「恢复姿态」或「退出翻转」即可回到原始坐标。</li>
+        </ol>
+
+        <h4>十一、常见问题</h4>
+        <ul>
+          <li><b>管线跑出屏幕</b>：点右上角「重置」视角。</li>
+          <li><b>标注太小看不清</b>：顶部「设置」里把标注大小往大调；手机上默认已适配。</li>
+          <li><b>绝对坐标点添加没反应</b>：多半是 X/Y/Z 有一格没填，看提示。</li>
+          <li><b>相对坐标加错基准</b>：看输入框上方预览的「基准」是不是你要的上一点；分支录入时基准是分支自己的上一点。</li>
+          <li><b>换手机/清缓存前</b>：数据存在浏览器本地，先把重要项目导出 JSON 保存。</li>
+        </ul>
+
+        <h4>十二、关于</h4>
+        <ul>
+          <li>开发者：袁成亮</li>
+          <li>邮箱：yuanchengliang2012@fxmail.com</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
