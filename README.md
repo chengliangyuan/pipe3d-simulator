@@ -13,9 +13,25 @@
 
 ## 下载与使用
 
+当前版本 **v1.3.11**，下面是直达下载链接，点击即下载：
+
+### Windows
+
+[⬇ 下载 Windows 安装包（3D.Setup.1.3.11.exe，约 85 MB）](https://github.com/chengliangyuan/pipe3d-simulator/releases/download/v1.3.11/3D.Setup.1.3.11.exe)
+
+下载后双击运行，按向导安装，可自选安装目录，桌面自动生成快捷方式。
+
+### Android
+
+[⬇ 下载安卓安装包（pipe3d-simulator.apk，约 4 MB）](https://github.com/chengliangyuan/pipe3d-simulator/releases/download/v1.3.11/pipe3d-simulator.apk)
+
+下载后在手机上打开 APK 安装（需允许「安装未知应用」）。已签名，后续版本可直接覆盖升级，不丢数据。
+
+### 其他方式
+
 - **懒猫微服应用**：在懒猫微服中安装「管道3D模拟器」（包名 io.github.liuan365.pipe3d），手机直接打开
-- **Windows / Android**：到本仓库 [Releases](../../releases) 下载安装包（Windows 为 NSIS 安装程序，Android 为签名 APK）
 - **直接跑网页版**：`app/` 是纯静态文件，用任意静态服务器打开 `app/index.html` 即可（ES 模块需要 http(s) 协议，不能直接双击 file:// 打开）
+- 历史版本见 [Releases](https://github.com/chengliangyuan/pipe3d-simulator/releases)
 
 ## 技术
 
